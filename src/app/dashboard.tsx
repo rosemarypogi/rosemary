@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
+  Modal,
   Pressable,
   RefreshControl,
   SafeAreaView,
@@ -34,6 +34,7 @@ function StudentDirectory() {
     student: Student | null;
     mutationVersion: number;
   } | null>(null);
+  const [studentToDelete, setStudentToDelete] = useState<Student | null>(null);
 
   useEffect(() => {
     dispatch(fetchStudentsRequest());
@@ -46,18 +47,13 @@ function StudentDirectory() {
   );
 
   function confirmDelete(student: Student) {
-    Alert.alert(
-      'Delete student?',
-      `This permanently removes ${student.name} from Supabase.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () => dispatch(deleteStudentRequest(student.id)),
-        },
-      ],
-    );
+    setStudentToDelete(student);
+  }
+
+  function deleteSelectedStudent() {
+    if (!studentToDelete) return;
+    dispatch(deleteStudentRequest(studentToDelete.id));
+    setStudentToDelete(null);
   }
 
   function saveStudent(input: Parameters<typeof createStudentRequest>[0]) {
@@ -184,6 +180,39 @@ function StudentDirectory() {
           onSubmit={saveStudent}
         />
       )}
+      <Modal
+        visible={studentToDelete !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setStudentToDelete(null)}
+      >
+        <View style={styles.deleteOverlay}>
+          <View style={styles.deleteDialog}>
+            <ThemedText type="smallBold" style={styles.deleteTitle}>Delete student?</ThemedText>
+            <ThemedText themeColor="textSecondary">
+              This permanently removes {studentToDelete?.name} from Supabase.
+            </ThemedText>
+            <View style={styles.deleteActions}>
+              <Pressable
+                disabled={saving}
+                onPress={() => setStudentToDelete(null)}
+                style={[styles.cancelDeleteButton, saving && styles.disabled]}
+              >
+                <ThemedText style={styles.cancelDeleteText}>Cancel</ThemedText>
+              </Pressable>
+              <Pressable
+                disabled={saving}
+                onPress={deleteSelectedStudent}
+                style={[styles.confirmDeleteButton, saving && styles.disabled]}
+              >
+                <ThemedText style={styles.confirmDeleteText}>
+                  {saving ? 'Deleting...' : 'Delete'}
+                </ThemedText>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </ThemedView>
   );
 }
@@ -217,4 +246,12 @@ const styles = StyleSheet.create({
   list: { paddingTop: 6, paddingBottom: 28, flexGrow: 1 },
   separator: { height: 10 },
   empty: { alignItems: 'center', gap: 5, paddingHorizontal: 20, paddingVertical: 36 },
+  deleteOverlay: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20, backgroundColor: 'rgba(25, 23, 20, 0.42)' },
+  deleteDialog: { width: '100%', maxWidth: 420, backgroundColor: '#fffdf8', borderRadius: 14, padding: 20, gap: 12 },
+  deleteTitle: { fontSize: 18, color: '#242321' },
+  deleteActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 4 },
+  cancelDeleteButton: { borderWidth: 1, borderColor: '#cfc7b8', paddingHorizontal: 16, paddingVertical: 11, borderRadius: 9 },
+  cancelDeleteText: { color: '#514e48', fontWeight: '700' },
+  confirmDeleteButton: { backgroundColor: '#a12d21', paddingHorizontal: 16, paddingVertical: 11, borderRadius: 9 },
+  confirmDeleteText: { color: '#fff', fontWeight: '700' },
 });
